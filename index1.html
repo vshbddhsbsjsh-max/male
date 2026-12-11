@@ -1,0 +1,1323 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>3D Volumetric Particle Heart</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Amiri:ital,wght@0,700;1,700&family=Cinzel:wght@700;800&family=Inter:wght@400;600;700&family=Reem+Kufi:wght@600;700&display=swap" rel="stylesheet" />
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+    html, body {
+      width: 100%;
+      height: 100%;
+      background-color: #000000;
+      overflow: hidden;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    }
+    #canvas-container {
+      width: 100vw;
+      height: 100vh;
+      touch-action: none;
+    }
+    canvas {
+      display: block;
+      width: 100% !important;
+      height: 100% !important;
+    }
+    .font-brand-ar {
+      font-family: 'Reem Kufi', 'Amiri', serif;
+    }
+    .font-brand-en {
+      font-family: 'Cinzel', serif;
+    }
+    .font-quran {
+      font-family: 'Amiri', serif;
+    }
+    @keyframes floatSlow {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-6px); }
+    }
+    .animate-float-slow {
+      animation: floatSlow 3.5s ease-in-out infinite;
+    }
+    @keyframes pulseGlow {
+      0%, 100% { opacity: 0.72; transform: scale(1); }
+      50% { opacity: 1; transform: scale(1.04); }
+    }
+    .animate-pulse-glow {
+      animation: pulseGlow 2.4s ease-in-out infinite;
+    }
+  </style>
+</head>
+<body class="bg-black text-white select-none">
+
+  <!-- Three.js 3D WebGL Container -->
+  <div id="canvas-container"></div>
+
+  <!-- Ambient Starlight & Vignette Overlay -->
+  <div class="pointer-events-none fixed inset-0 bg-[radial-gradient(circle_at_center,transparent_35%,rgba(0,0,0,0.78)_100%)] z-10"></div>
+
+  <!-- Toggle UI Visibility Button (Top-Right) -->
+  <button
+    id="hideUiBtn"
+    title="إخفاء / إظهار الأدوات"
+    class="fixed top-4 right-4 z-30 p-2.5 rounded-full bg-slate-950/65 hover:bg-slate-900/90 border border-white/15 text-slate-300 hover:text-white backdrop-blur-md transition-all shadow-lg"
+  >
+    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+    </svg>
+  </button>
+
+  <!-- Minimalist Top-Center Color Circles & Language Toggle Bar -->
+  <div
+    id="floatingBar"
+    class="fixed top-4 left-1/2 -translate-x-1/2 z-30 flex items-center gap-2.5 px-3.5 py-2 rounded-full bg-slate-950/65 border border-white/15 backdrop-blur-xl shadow-2xl transition-all duration-300"
+  >
+    <button data-theme="blue" aria-label="Blue" class="theme-btn active w-5 h-5 rounded-full bg-gradient-to-tr from-blue-600 to-sky-300 shadow-[0_0_10px_#38bdf8] ring-2 ring-white scale-110 transition-all"></button>
+    <button data-theme="ruby" aria-label="Ruby" class="theme-btn w-5 h-5 rounded-full bg-gradient-to-tr from-rose-600 to-rose-300 shadow-[0_0_8px_#f43f5e] opacity-80 hover:opacity-100 hover:scale-110 transition-all"></button>
+    <button data-theme="violet" aria-label="Violet" class="theme-btn w-5 h-5 rounded-full bg-gradient-to-tr from-purple-700 to-purple-300 shadow-[0_0_8px_#a855f7] opacity-80 hover:opacity-100 hover:scale-110 transition-all"></button>
+    <button data-theme="emerald" aria-label="Emerald" class="theme-btn w-5 h-5 rounded-full bg-gradient-to-tr from-emerald-600 to-emerald-300 shadow-[0_0_8px_#10b981] opacity-80 hover:opacity-100 hover:scale-110 transition-all"></button>
+    <button data-theme="gold" aria-label="Gold" class="theme-btn w-5 h-5 rounded-full bg-gradient-to-tr from-orange-600 to-amber-300 shadow-[0_0_8px_#f59e0b] opacity-80 hover:opacity-100 hover:scale-110 transition-all"></button>
+    <button data-theme="pink" aria-label="Pink" class="theme-btn w-5 h-5 rounded-full bg-gradient-to-tr from-pink-600 to-pink-300 shadow-[0_0_8px_#ec4899] opacity-80 hover:opacity-100 hover:scale-110 transition-all"></button>
+    <button data-theme="auto" aria-label="Auto Cycle" class="theme-btn w-5 h-5 rounded-full bg-gradient-to-r from-cyan-400 via-fuchsia-400 to-amber-400 animate-spin opacity-80 hover:opacity-100 hover:scale-110 transition-all" style="animation-duration: 4s;"></button>
+
+    <div class="w-px h-4 bg-white/20 mx-0.5"></div>
+
+    <!-- Language Toggle Button (AR / EN) -->
+    <button
+      id="langToggleBtn"
+      title="تغيير اللغة / Switch Language"
+      class="px-2.5 py-0.5 rounded-full bg-white/10 hover:bg-white/20 text-[11px] font-semibold tracking-wide text-white transition-all"
+    >
+      EN
+    </button>
+  </div>
+
+  <!-- Balanced Split Layout Container: Prevents overlap between Brand Title & Heart in both AR and EN -->
+  <div
+    id="mainStageOverlay"
+    dir="rtl"
+    class="pointer-events-none fixed inset-0 z-20 flex flex-col sm:flex-row items-center justify-between px-5 sm:px-10 md:px-16 pt-20 pb-8 sm:py-0"
+  >
+    <!-- Side Brand Title Column -->
+    <div
+      id="sideBrandContainer"
+      class="w-full sm:w-[44%] flex flex-col items-center sm:items-start text-center sm:text-start transition-all duration-500 shrink-0"
+    >
+      <span
+        id="brandTitleText"
+        class="font-brand-ar text-4xl sm:text-6xl md:text-7xl font-bold tracking-wide text-transparent bg-clip-text bg-gradient-to-b from-white via-sky-200 to-sky-400 drop-shadow-[0_0_24px_rgba(56,189,248,0.7)]"
+      >
+        المهندسين
+      </span>
+      <p
+        id="brandNewYearMessage"
+        class="mt-2 max-w-xs sm:max-w-sm text-xs sm:text-sm md:text-base font-medium leading-relaxed text-sky-100/95 drop-shadow-[0_0_12px_rgba(56,189,248,0.45)]"
+      >
+        رسالة إلى القلب: نودّع ٢٠٢٦ بكل امتنان، ونستقبل ٢٠٢٧ بأملٍ أكبر وإنجازات تلهم خطواتك.
+      </p>
+      <div
+        id="brandAccentLine"
+        class="mt-2.5 h-1.5 w-28 sm:w-40 rounded-full bg-gradient-to-r from-transparent via-sky-400 to-white shadow-[0_0_12px_#38bdf8]"
+      ></div>
+    </div>
+
+    <!-- Heart Column with Interactive Hint Directly Under the Heart -->
+    <div
+      id="heartColumnOverlay"
+      class="w-full sm:w-[56%] flex-1 sm:flex-initial flex flex-col items-center justify-end sm:justify-center sm:mt-[330px] md:mt-[360px]"
+    >
+      <div
+        id="heartHintBadge"
+        class="animate-pulse-glow flex items-center gap-2 px-4 py-1.5 rounded-full bg-slate-950/75 border border-sky-400/35 backdrop-blur-md shadow-[0_0_20px_rgba(56,189,248,0.28)]"
+      >
+        <span id="hintDot" class="w-2 h-2 rounded-full bg-sky-400 shadow-[0_0_8px_#38bdf8]"></span>
+        <p id="heartHintText" class="text-xs sm:text-sm font-semibold text-sky-100 tracking-wide">
+          دوس على القلب
+        </p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Spiritual Quranic Verse & Motivational Quote Glass Card (Appears on Heart Explosion) -->
+  <div
+    id="wisdomModal"
+    class="fixed inset-0 z-30 flex items-center justify-center p-4 pointer-events-none opacity-0 scale-95 transition-all duration-500"
+  >
+    <div
+      id="wisdomCard"
+      class="pointer-events-auto relative max-w-md w-full rounded-3xl bg-slate-950/85 border border-sky-400/35 p-6 sm:p-7 backdrop-blur-2xl shadow-[0_0_50px_rgba(56,189,248,0.3)] text-center overflow-hidden"
+    >
+      <!-- Decorative Top Glow Aura -->
+      <div
+        id="cardTopGlow"
+        class="pointer-events-none absolute -top-20 left-1/2 -translate-x-1/2 w-64 h-40 rounded-full bg-sky-400/25 blur-3xl"
+      ></div>
+
+      <!-- Close Button -->
+      <button
+        id="closeWisdomBtn"
+        aria-label="إغلاق"
+        class="absolute top-3.5 left-3.5 p-1.5 rounded-full bg-white/5 hover:bg-white/15 text-slate-300 hover:text-white transition-colors"
+      >
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+        </svg>
+      </button>
+
+      <!-- Small Ornamental Header -->
+      <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/5 border border-white/10 text-[11px] text-sky-300 mb-3">
+        <span>✨</span>
+        <span id="wisdomBadgeLabel">رسالة لقلبك</span>
+      </div>
+
+      <!-- Quranic Verse -->
+      <p
+        id="quranVerseText"
+        class="font-quran text-2xl sm:text-[26px] leading-relaxed font-bold text-white drop-shadow-[0_0_12px_rgba(255,255,255,0.25)] mb-2"
+      >
+        ﴿ فَإِنَّ مَعَ الْعُسْرِ يُسْرًا ۝ إِنَّ مَعَ الْعُسْرِ يُسْرًا ﴾
+      </p>
+      <p id="quranSurahText" class="text-xs text-sky-300/80 mb-4">
+        سورة الشرح
+      </p>
+
+      <!-- Divider -->
+      <div class="w-24 h-px mx-auto bg-gradient-to-r from-transparent via-white/30 to-transparent mb-4"></div>
+
+      <!-- Motivational Sentence -->
+      <p
+        id="motivationalText"
+        class="text-sm sm:text-base leading-relaxed text-slate-200 font-medium mb-5"
+      >
+        كل خطوة تتعب فيها اليوم هي أساس لنجاح عظيم ينتظرك غدًا، استمر ولا تتوقف.
+      </p>
+
+      <!-- Action Button for Another Verse & Explosion -->
+      <button
+        id="anotherWisdomBtn"
+        class="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-full bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-400 hover:to-blue-500 text-white text-xs sm:text-sm font-semibold shadow-[0_0_20px_rgba(56,189,248,0.45)] active:scale-95 transition-all"
+      >
+        <span id="anotherBtnText">رسالة أخرى ✨</span>
+      </button>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * Interactive 3D Volumetric Particle Heart with Side Brand Typography,
+     * Explosive Shockwave Rings, Harmonic Chime Sound, and Quranic + Motivational Cards.
+     */
+    const container = document.getElementById("canvas-container");
+
+    // Rich Collection of Quranic Verses + Motivational Quotes (Bilingual AR / EN)
+    const WISDOM_COLLECTION = [
+      {
+        verseAr: "﴿ فَإِنَّ مَعَ الْعُسْرِ يُسْرًا ۝ إِنَّ مَعَ الْعُسْرِ يُسْرًا ﴾",
+        surahAr: "سورة الشرح",
+        quoteAr: "كل صعوبة تمر بها الآن تحمل في طياتها فرجًا قريبًا.. ثِق بالله وأكمل طريقك.",
+        verseEn: "“So verily, with the hardship, there is relief. Verily, with the hardship, there is relief.”",
+        surahEn: "Surah Ash-Sharh (94:5-6)",
+        quoteEn: "Every challenge you face today is building the strength for tomorrow’s triumph. Keep going."
+      },
+      {
+        verseAr: "﴿ وَمَن يَتَوَكَّلْ عَلَى اللَّهِ فَهُوَ حَسْبُهُ ﴾",
+        surahAr: "سورة الطلاق",
+        quoteAr: "اجعل توكلك على الله دافعك الأول، وابذل أقصى جهدك وستبهرك النتائج.",
+        verseEn: "“And whoever relies upon Allah – then He is sufficient for him.”",
+        surahEn: "Surah At-Talaq (65:3)",
+        quoteEn: "Put your trust in God, give your best effort, and watch impossible doors open for you."
+      },
+      {
+        verseAr: "﴿ وَلَسَوْفَ يُعْطِيكَ رَبُّكَ فَتَرْضَىٰ ﴾",
+        surahAr: "سورة الضحى",
+        quoteAr: "ما عند الله أعظم مما تتمنى، فقط اصبر واجتهد وستنال ما يرضي قلبك.",
+        verseEn: "“And your Lord is going to give you, and you will be satisfied.”",
+        surahEn: "Surah Ad-Duhaa (93:5)",
+        quoteEn: "What is coming is far greater than what has passed. Stay patient and keep building."
+      },
+      {
+        verseAr: "﴿ إِنَّ اللَّهَ لَا يُضِيعُ أَجْرَ الْمُحْسِنِينَ ﴾",
+        surahAr: "سورة التوبة",
+        quoteAr: "إتقانك لعملك وسهرك وتعبك محفوظ عند الله، ولكل مجتهد نصيب يليق بعطائه.",
+        verseEn: "“Indeed, Allah does not allow to be lost the reward of those who do good.”",
+        surahEn: "Surah At-Tawbah (9:120)",
+        quoteEn: "Every late night and every sincere effort is recorded. Excellence always pays off."
+      },
+      {
+        verseAr: "﴿ لَا يُكَلِّفُ اللَّهُ نَفْسًا إِلَّا وُسْعَهَا ﴾",
+        surahAr: "سورة البقرة",
+        quoteAr: "أنت أقوى مما تظن، وما وضعك الله في تحدٍّ إلا وأنت قادر على تجاوزه بنجاح.",
+        verseEn: "“Allah does not charge a soul except [with that within] its capacity.”",
+        surahEn: "Surah Al-Baqarah (2:286)",
+        quoteEn: "You are stronger than you think. You wouldn’t be facing this mountain if you couldn’t climb it."
+      },
+      {
+        verseAr: "﴿ ادْعُونِي أَسْتَجِبْ لَكُمْ ﴾",
+        surahAr: "سورة غافر",
+        quoteAr: "ارفع أحلامك إلى السماء بالدعاء، واسعَ إليها في الأرض بالعمل والإصرار.",
+        verseEn: "“Call upon Me; I will respond to you.”",
+        surahEn: "Surah Ghafir (40:60)",
+        quoteEn: "Send your dreams skyward with prayer, and chase them on earth with relentless dedication."
+      },
+      {
+        verseAr: "﴿ وَقُل رَّبِّ زِدْنِي عِلْمًا ﴾",
+        surahAr: "سورة طه",
+        quoteAr: "العلم والإبداع هما سلاحك الحقيقي لصناعة مستقبل يليق بطموحك.",
+        verseEn: "“And say, ‘My Lord, increase me in knowledge.’”",
+        surahEn: "Surah Taha (20:114)",
+        quoteEn: "Knowledge and creativity are your greatest superpowers to engineer a brighter future."
+      }
+    ];
+
+    let lastWisdomIndex = -1;
+
+    // Color themes (core highlight -> mid glow -> deep outer aura + UI accents)
+    const COLOR_THEMES = {
+      blue: {
+        shades: ["#f0f9ff", "#7dd3fc", "#38bdf8", "#0ea5e9", "#2563eb", "#1d4ed8"],
+        hex: "#38bdf8",
+        gradientText: "from-white via-sky-200 to-sky-400",
+        lineGrad: "from-transparent via-sky-400 to-white",
+        btnGrad: "from-sky-500 to-blue-600 hover:from-sky-400 hover:to-blue-500"
+      },
+      ruby: {
+        shades: ["#fff1f2", "#fda4af", "#fb7185", "#f43f5e", "#e11d48", "#be123c"],
+        hex: "#fb7185",
+        gradientText: "from-white via-rose-200 to-rose-400",
+        lineGrad: "from-transparent via-rose-400 to-white",
+        btnGrad: "from-rose-500 to-red-600 hover:from-rose-400 hover:to-red-500"
+      },
+      violet: {
+        shades: ["#faf5ff", "#d8b4fe", "#c084fc", "#a855f7", "#7e22ce", "#581c87"],
+        hex: "#c084fc",
+        gradientText: "from-white via-purple-200 to-purple-400",
+        lineGrad: "from-transparent via-purple-400 to-white",
+        btnGrad: "from-purple-500 to-indigo-600 hover:from-purple-400 hover:to-indigo-500"
+      },
+      emerald: {
+        shades: ["#ecfdf5", "#6ee7b7", "#34d399", "#10b981", "#059669", "#047857"],
+        hex: "#34d399",
+        gradientText: "from-white via-emerald-200 to-emerald-400",
+        lineGrad: "from-transparent via-emerald-400 to-white",
+        btnGrad: "from-emerald-500 to-teal-600 hover:from-emerald-400 hover:to-teal-500"
+      },
+      gold: {
+        shades: ["#fffbeb", "#fcd34d", "#fbbf24", "#f59e0b", "#d97706", "#b45309"],
+        hex: "#fbbf24",
+        gradientText: "from-white via-amber-200 to-amber-400",
+        lineGrad: "from-transparent via-amber-400 to-white",
+        btnGrad: "from-amber-500 to-orange-600 hover:from-amber-400 hover:to-orange-500"
+      },
+      pink: {
+        shades: ["#fdf2f8", "#f9a8d4", "#f472b6", "#ec4899", "#db2777", "#be185d"],
+        hex: "#f472b6",
+        gradientText: "from-white via-pink-200 to-pink-400",
+        lineGrad: "from-transparent via-pink-400 to-white",
+        btnGrad: "from-pink-500 to-rose-600 hover:from-pink-400 hover:to-rose-500"
+      }
+    };
+
+    const THEME_KEYS = ["blue", "ruby", "violet", "emerald", "gold", "pink"];
+    let activeThemeKey = "blue";
+    let autoCycleIndex = 0;
+    let currentLang = "ar";
+
+    const currentColors = COLOR_THEMES.blue.shades.map((hex) => new THREE.Color(hex));
+    const targetColors = COLOR_THEMES.blue.shades.map((hex) => new THREE.Color(hex));
+
+    // DOM References
+    const mainStageOverlay = document.getElementById("mainStageOverlay");
+    const sideBrandContainer = document.getElementById("sideBrandContainer");
+    const brandTitleText = document.getElementById("brandTitleText");
+    const brandNewYearMessage = document.getElementById("brandNewYearMessage");
+    const brandAccentLine = document.getElementById("brandAccentLine");
+    const heartHintText = document.getElementById("heartHintText");
+    const heartHintBadge = document.getElementById("heartHintBadge");
+    const hintDot = document.getElementById("hintDot");
+    const wisdomModal = document.getElementById("wisdomModal");
+    const wisdomCard = document.getElementById("wisdomCard");
+    const cardTopGlow = document.getElementById("cardTopGlow");
+    const wisdomBadgeLabel = document.getElementById("wisdomBadgeLabel");
+    const quranVerseText = document.getElementById("quranVerseText");
+    const quranSurahText = document.getElementById("quranSurahText");
+    const motivationalText = document.getElementById("motivationalText");
+    const anotherWisdomBtn = document.getElementById("anotherWisdomBtn");
+    const anotherBtnText = document.getElementById("anotherBtnText");
+    const closeWisdomBtn = document.getElementById("closeWisdomBtn");
+
+    function applyThemeStylesToUI(resolvedKey) {
+      const theme = COLOR_THEMES[resolvedKey] || COLOR_THEMES.blue;
+      const fontClass = currentLang === "ar" ? "font-brand-ar" : "font-brand-en";
+      const sizeClass = currentLang === "ar"
+        ? "text-4xl sm:text-6xl md:text-7xl"
+        : "text-2xl sm:text-4xl md:text-5xl";
+
+      brandTitleText.className = `${fontClass} ${sizeClass} font-bold tracking-wide text-transparent bg-clip-text bg-gradient-to-b ${theme.gradientText}`;
+      brandTitleText.style.filter = `drop-shadow(0 0 22px ${theme.hex}99)`;
+
+      brandNewYearMessage.style.textShadow = `0 0 14px ${theme.hex}66`;
+
+      brandAccentLine.className = `mt-2.5 h-1.5 w-28 sm:w-40 rounded-full bg-gradient-to-r ${theme.lineGrad}`;
+      brandAccentLine.style.boxShadow = `0 0 12px ${theme.hex}`;
+
+      heartHintBadge.style.borderColor = `${theme.hex}55`;
+      heartHintBadge.style.boxShadow = `0 0 20px ${theme.hex}35`;
+      hintDot.style.backgroundColor = theme.hex;
+      hintDot.style.boxShadow = `0 0 8px ${theme.hex}`;
+
+      wisdomCard.style.borderColor = `${theme.hex}66`;
+      wisdomCard.style.boxShadow = `0 0 55px ${theme.hex}45`;
+      cardTopGlow.style.backgroundColor = `${theme.hex}40`;
+      wisdomBadgeLabel.style.color = theme.hex;
+      quranSurahText.style.color = theme.hex;
+
+      anotherWisdomBtn.className = `inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-full bg-gradient-to-r ${theme.btnGrad} text-white text-xs sm:text-sm font-semibold active:scale-95 transition-all`;
+      anotherWisdomBtn.style.boxShadow = `0 0 22px ${theme.hex}75`;
+    }
+
+    function setTargetTheme(key) {
+      const resolved = key === "auto" ? THEME_KEYS[autoCycleIndex] : key;
+      const themeObj = COLOR_THEMES[resolved] || COLOR_THEMES.blue;
+      for (let i = 0; i < 6; i++) {
+        targetColors[i].set(themeObj.shades[i]);
+      }
+      applyThemeStylesToUI(resolved);
+    }
+
+    // Subtle Web Audio Harmonic Chime on Heart Explosion
+    let audioCtx = null;
+    function playHeartChime() {
+      try {
+        if (!audioCtx) {
+          audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        }
+        if (audioCtx.state === "suspended") {
+          audioCtx.resume();
+        }
+        const now = audioCtx.currentTime;
+        const freqs = [523.25, 659.25, 783.99, 1046.5]; // C5, E5, G5, C6 ethereal chord
+        freqs.forEach((f, idx) => {
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = "sine";
+          osc.frequency.setValueAtTime(f, now + idx * 0.055);
+          gain.gain.setValueAtTime(0.0001, now + idx * 0.055);
+          gain.gain.exponentialRampToValueAtTime(0.045, now + idx * 0.055 + 0.06);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + idx * 0.055 + 1.3);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start(now + idx * 0.055);
+          osc.stop(now + idx * 0.055 + 1.35);
+        });
+      } catch (err) {
+        // Ignore audio errors if blocked by browser autoplay policy
+      }
+    }
+
+    // Scene, Camera & Renderer Setup
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(
+      45,
+      window.innerWidth / window.innerHeight,
+      0.1,
+      200
+    );
+    camera.position.set(0, 0, 34);
+
+    const renderer = new THREE.WebGLRenderer({
+      antialias: true,
+      alpha: true,
+      powerPreference: "high-performance"
+    });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setClearColor(0x000000, 1);
+    container.innerHTML = "";
+    container.appendChild(renderer.domElement);
+
+    // Master 3D World Group (Positioned cleanly inside the Heart column, scaled nicely by language)
+    const worldGroup = new THREE.Group();
+    scene.add(worldGroup);
+
+    let targetWorldX = -5.2;
+    let targetWorldY = 0.6;
+    let targetWorldScale = 0.86;
+
+    function updateHeartPlacementAndScale() {
+      const w = window.innerWidth;
+      const isDesktop = w >= 640;
+
+      if (!isDesktop) {
+        // Mobile: Title on top, Heart centered below with balanced compact scale
+        targetWorldX = 0;
+        targetWorldY = -1.6;
+        targetWorldScale = currentLang === "ar" ? 0.72 : 0.76;
+        return;
+      }
+
+      // Desktop/Tablet: Non-overlapping split positioning based on aspect ratio
+      const aspect = w / window.innerHeight;
+      const spreadX = Math.min(8.2, Math.max(4.6, aspect * 3.5));
+
+      if (currentLang === "ar") {
+        // Arabic: Large "المهندسين" on right, slightly more compact heart on left
+        targetWorldX = -spreadX;
+        targetWorldY = 0.9;
+        targetWorldScale = 0.82;
+      } else {
+        // English: "El-Mohandeseen" on left, heart safely separated on right
+        targetWorldX = spreadX;
+        targetWorldY = 0.9;
+        targetWorldScale = 0.88;
+      }
+    }
+
+    updateHeartPlacementAndScale();
+    worldGroup.position.set(targetWorldX, targetWorldY, 0);
+    worldGroup.scale.setScalar(targetWorldScale);
+
+    // Generate soft radial star texture in memory
+    function createRadialGlowTexture() {
+      const c = document.createElement("canvas");
+      c.width = 64;
+      c.height = 64;
+      const g = c.getContext("2d");
+      const grad = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+      grad.addColorStop(0, "rgba(255,255,255,1)");
+      grad.addColorStop(0.25, "rgba(255,255,255,0.85)");
+      grad.addColorStop(0.55, "rgba(255,255,255,0.25)");
+      grad.addColorStop(1, "rgba(255,255,255,0)");
+      g.fillStyle = grad;
+      g.fillRect(0, 0, 64, 64);
+      const tex = new THREE.CanvasTexture(c);
+      tex.needsUpdate = true;
+      return tex;
+    }
+
+    const starTexture = createRadialGlowTexture();
+
+    // True 3D Volumetric Heart Equation
+    function sampleTrue3DHeartPoint() {
+      while (true) {
+        const x = (Math.random() * 2 - 1) * 1.35;
+        const y = (Math.random() * 2 - 1) * 1.35;
+        const z = (Math.random() * 2 - 1) * 1.35;
+
+        const a = x * x + (9 / 4) * z * z + y * y - 1;
+        const val = a * a * a - x * x * y * y * y - (9 / 80) * z * z * y * y * y;
+
+        if (val <= 0) {
+          const shellBias = Math.pow(Math.random(), 0.22);
+          return {
+            x: x * 8.2 * shellBias,
+            y: y * 8.2 * shellBias + 1.8,
+            z: z * 8.2 * shellBias
+          };
+        }
+      }
+    }
+
+    // 1. 3D Volumetric Heart Particle Cloud
+    const HEART_COUNT = 2600;
+    const heartGeometry = new THREE.BufferGeometry();
+    const heartPositions = new Float32Array(HEART_COUNT * 3);
+    const heartColors = new Float32Array(HEART_COUNT * 3);
+    const heartBasePos = new Float32Array(HEART_COUNT * 3);
+    const heartSeeds = new Float32Array(HEART_COUNT);
+    const heartShadeIdx = new Uint8Array(HEART_COUNT);
+
+    for (let i = 0; i < HEART_COUNT; i++) {
+      const pt = sampleTrue3DHeartPoint();
+      const idx3 = i * 3;
+      heartBasePos[idx3] = pt.x;
+      heartBasePos[idx3 + 1] = pt.y;
+      heartBasePos[idx3 + 2] = pt.z;
+
+      heartPositions[idx3] = pt.x;
+      heartPositions[idx3 + 1] = pt.y;
+      heartPositions[idx3 + 2] = pt.z;
+
+      heartSeeds[i] = Math.random() * Math.PI * 2;
+      const shade = Math.floor(Math.random() * 6);
+      heartShadeIdx[i] = shade;
+
+      heartColors[idx3] = currentColors[shade].r;
+      heartColors[idx3 + 1] = currentColors[shade].g;
+      heartColors[idx3 + 2] = currentColors[shade].b;
+    }
+
+    heartGeometry.setAttribute("position", new THREE.BufferAttribute(heartPositions, 3));
+    heartGeometry.setAttribute("color", new THREE.BufferAttribute(heartColors, 3));
+
+    const heartMaterial = new THREE.PointsMaterial({
+      size: 0.42,
+      map: starTexture,
+      vertexColors: true,
+      transparent: true,
+      opacity: 0.92,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending
+    });
+
+    const heartPoints = new THREE.Points(heartGeometry, heartMaterial);
+    worldGroup.add(heartPoints);
+
+    // Generous Invisible Hit-Collider Covering Entire Heart & Lobes for Instant Touch/Click Response
+    const heartHitGroup = new THREE.Group();
+    const hitMat = new THREE.MeshBasicMaterial({ visible: false });
+    const mainHitSphere = new THREE.Mesh(new THREE.SphereGeometry(11.2, 16, 16), hitMat);
+    mainHitSphere.position.set(0, 1.6, 0);
+    const leftLobeHit = new THREE.Mesh(new THREE.SphereGeometry(6.8, 12, 12), hitMat);
+    leftLobeHit.position.set(-4.5, 4.2, 0);
+    const rightLobeHit = new THREE.Mesh(new THREE.SphereGeometry(6.8, 12, 12), hitMat);
+    rightLobeHit.position.set(4.5, 4.2, 0);
+    const tipHit = new THREE.Mesh(new THREE.SphereGeometry(5.5, 12, 12), hitMat);
+    tipHit.position.set(0, -4.5, 0);
+    heartHitGroup.add(mainHitSphere, leftLobeHit, rightLobeHit, tipHit);
+    worldGroup.add(heartHitGroup);
+
+    // 2. 3D Expanding Shockwave Rings on Heart Explosion
+    const shockwaves = [];
+    const ringGeo = new THREE.RingGeometry(0.8, 1.35, 64);
+    for (let i = 0; i < 3; i++) {
+      const rMat = new THREE.MeshBasicMaterial({
+        color: currentColors[1].clone(),
+        transparent: true,
+        opacity: 0,
+        side: THREE.DoubleSide,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false
+      });
+      const rMesh = new THREE.Mesh(ringGeo, rMat);
+      rMesh.position.set(0, 1.8, 0);
+      worldGroup.add(rMesh);
+      shockwaves.push({ mesh: rMesh, mat: rMat, progress: 1, delay: i * 0.14 });
+    }
+
+    function launchShockwaves() {
+      shockwaves.forEach((sw, i) => {
+        sw.progress = -i * 0.16;
+        sw.mesh.rotation.set(
+          (Math.random() - 0.5) * 0.9,
+          (Math.random() - 0.5) * 0.9,
+          Math.random() * Math.PI
+        );
+      });
+    }
+
+    // 3. 3D Swirling Plasma Ribbons
+    const RIBBON_COUNT = 32;
+    const RIBBON_SEGMENTS = 18;
+    const ribbons = [];
+    const ribbonGroup = new THREE.Group();
+    worldGroup.add(ribbonGroup);
+
+    for (let i = 0; i < RIBBON_COUNT; i++) {
+      const anchor = sampleTrue3DHeartPoint();
+      const positions = new Float32Array(RIBBON_SEGMENTS * 3);
+      for (let s = 0; s < RIBBON_SEGMENTS; s++) {
+        positions[s * 3] = anchor.x;
+        positions[s * 3 + 1] = anchor.y;
+        positions[s * 3 + 2] = anchor.z;
+      }
+
+      const geom = new THREE.BufferGeometry();
+      geom.setAttribute("position", new THREE.BufferAttribute(positions, 3));
+
+      const shadeIdx = i % 3;
+      const mat = new THREE.LineBasicMaterial({
+        color: currentColors[shadeIdx].clone(),
+        transparent: true,
+        opacity: 0,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false
+      });
+
+      const line = new THREE.Line(geom, mat);
+      ribbonGroup.add(line);
+
+      ribbons.push({
+        line,
+        mat,
+        geom,
+        bx: anchor.x,
+        by: anchor.y,
+        bz: anchor.z,
+        phase: Math.random() * Math.PI * 2,
+        freq: 1.2 + Math.random() * 1.4,
+        shadeIdx
+      });
+    }
+
+    // 4. Ambient 3D Space Dust / Floating Particles
+    const AMBIENT_COUNT = 320;
+    const ambientGeom = new THREE.BufferGeometry();
+    const ambientPos = new Float32Array(AMBIENT_COUNT * 3);
+    const ambientColors = new Float32Array(AMBIENT_COUNT * 3);
+    const ambientVel = new Float32Array(AMBIENT_COUNT);
+    const ambientShades = new Uint8Array(AMBIENT_COUNT);
+
+    for (let i = 0; i < AMBIENT_COUNT; i++) {
+      const idx3 = i * 3;
+      ambientPos[idx3] = (Math.random() - 0.5) * 42;
+      ambientPos[idx3 + 1] = (Math.random() - 0.5) * 34;
+      ambientPos[idx3 + 2] = (Math.random() - 0.5) * 32;
+      ambientVel[i] = 0.015 + Math.random() * 0.035;
+
+      const shade = 1 + Math.floor(Math.random() * 5);
+      ambientShades[i] = shade;
+      ambientColors[idx3] = currentColors[shade].r;
+      ambientColors[idx3 + 1] = currentColors[shade].g;
+      ambientColors[idx3 + 2] = currentColors[shade].b;
+    }
+
+    ambientGeom.setAttribute("position", new THREE.BufferAttribute(ambientPos, 3));
+    ambientGeom.setAttribute("color", new THREE.BufferAttribute(ambientColors, 3));
+
+    const ambientMat = new THREE.PointsMaterial({
+      size: 0.34,
+      map: starTexture,
+      vertexColors: true,
+      transparent: true,
+      opacity: 0.65,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending
+    });
+
+    const ambientPoints = new THREE.Points(ambientGeom, ambientMat);
+    worldGroup.add(ambientPoints);
+
+    // 5. 3D Burst Spark Particles (Exploding outward in 3D space)
+    const BURST_POOL = 750;
+    const burstGeom = new THREE.BufferGeometry();
+    const burstPos = new Float32Array(BURST_POOL * 3);
+    const burstColors = new Float32Array(BURST_POOL * 3);
+    const burstVel = new Float32Array(BURST_POOL * 3);
+    const burstLife = new Float32Array(BURST_POOL);
+    const burstMaxLife = new Float32Array(BURST_POOL);
+
+    for (let i = 0; i < BURST_POOL; i++) {
+      burstPos[i * 3 + 1] = -999;
+      burstLife[i] = 999;
+      burstMaxLife[i] = 1;
+    }
+
+    burstGeom.setAttribute("position", new THREE.BufferAttribute(burstPos, 3));
+    burstGeom.setAttribute("color", new THREE.BufferAttribute(burstColors, 3));
+
+    const burstMat = new THREE.PointsMaterial({
+      size: 0.54,
+      map: starTexture,
+      vertexColors: true,
+      transparent: true,
+      opacity: 0.95,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending
+    });
+
+    const burstPoints = new THREE.Points(burstGeom, burstMat);
+    worldGroup.add(burstPoints);
+
+    let burstCursor = 0;
+    function trigger3DBurst(originX = 0, originY = 1.8, originZ = 0, count = 160, speedMult = 1) {
+      for (let i = 0; i < count; i++) {
+        const idx = burstCursor;
+        burstCursor = (burstCursor + 1) % BURST_POOL;
+        const idx3 = idx * 3;
+
+        burstPos[idx3] = originX + (Math.random() - 0.5) * 2.2;
+        burstPos[idx3 + 1] = originY + (Math.random() - 0.5) * 2.2;
+        burstPos[idx3 + 2] = originZ + (Math.random() - 0.5) * 2.2;
+
+        const theta = Math.random() * Math.PI * 2;
+        const phi = Math.acos(2 * Math.random() - 1);
+        const speed = (0.1 + Math.random() * 0.28) * speedMult;
+
+        burstVel[idx3] = Math.sin(phi) * Math.cos(theta) * speed;
+        burstVel[idx3 + 1] = Math.sin(phi) * Math.sin(theta) * speed + 0.03;
+        burstVel[idx3 + 2] = Math.cos(phi) * speed;
+
+        burstLife[idx] = 0;
+        burstMaxLife[idx] = 0.9 + Math.random() * 1.0;
+
+        const shade = Math.floor(Math.random() * 3);
+        burstColors[idx3] = currentColors[shade].r;
+        burstColors[idx3 + 1] = currentColors[shade].g;
+        burstColors[idx3 + 2] = currentColors[shade].b;
+      }
+      burstGeom.attributes.position.needsUpdate = true;
+      burstGeom.attributes.color.needsUpdate = true;
+    }
+
+    // 6. 3D Luminous Pedestal Disc Beneath the Heart
+    const pedestalGroup = new THREE.Group();
+    pedestalGroup.position.set(0, -8.6, 0);
+    worldGroup.add(pedestalGroup);
+
+    function createPedestalTexture() {
+      const c = document.createElement("canvas");
+      c.width = 256;
+      c.height = 256;
+      const g = c.getContext("2d");
+      const grad = g.createRadialGradient(128, 128, 4, 128, 128, 128);
+      grad.addColorStop(0, "rgba(255,255,255,1)");
+      grad.addColorStop(0.28, "rgba(255,255,255,0.75)");
+      grad.addColorStop(0.6, "rgba(255,255,255,0.2)");
+      grad.addColorStop(1, "rgba(255,255,255,0)");
+      g.fillStyle = grad;
+      g.fillRect(0, 0, 256, 256);
+      const tex = new THREE.CanvasTexture(c);
+      tex.needsUpdate = true;
+      return tex;
+    }
+
+    const pedestalTex = createPedestalTexture();
+    const pedestalMat = new THREE.MeshBasicMaterial({
+      map: pedestalTex,
+      color: currentColors[2].clone(),
+      transparent: true,
+      opacity: 0.78,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      side: THREE.DoubleSide
+    });
+
+    const pedestalMesh = new THREE.Mesh(new THREE.PlaneGeometry(16, 16), pedestalMat);
+    pedestalMesh.rotation.x = -Math.PI / 2;
+    pedestalGroup.add(pedestalMesh);
+
+    const pedestalCoreMat = new THREE.MeshBasicMaterial({
+      map: pedestalTex,
+      color: currentColors[0].clone(),
+      transparent: true,
+      opacity: 0.9,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      side: THREE.DoubleSide
+    });
+    const pedestalCoreMesh = new THREE.Mesh(new THREE.PlaneGeometry(8.5, 8.5), pedestalCoreMat);
+    pedestalCoreMesh.rotation.x = -Math.PI / 2;
+    pedestalCoreMesh.position.y = 0.03;
+    pedestalGroup.add(pedestalCoreMesh);
+
+    // Show Wisdom Card with a Fresh Quranic Verse + Motivational Quote
+    function showNextWisdomCard() {
+      let nextIdx = Math.floor(Math.random() * WISDOM_COLLECTION.length);
+      if (nextIdx === lastWisdomIndex && WISDOM_COLLECTION.length > 1) {
+        nextIdx = (nextIdx + 1) % WISDOM_COLLECTION.length;
+      }
+      lastWisdomIndex = nextIdx;
+      const item = WISDOM_COLLECTION[nextIdx];
+
+      if (currentLang === "ar") {
+        wisdomCard.setAttribute("dir", "rtl");
+        wisdomBadgeLabel.textContent = "رسالة لقلبك";
+        quranVerseText.textContent = item.verseAr;
+        quranSurahText.textContent = item.surahAr;
+        motivationalText.textContent = item.quoteAr;
+        anotherBtnText.textContent = "رسالة أخرى ✨";
+      } else {
+        wisdomCard.setAttribute("dir", "ltr");
+        wisdomBadgeLabel.textContent = "A Message For Your Heart";
+        quranVerseText.textContent = item.verseEn;
+        quranSurahText.textContent = item.surahEn;
+        motivationalText.textContent = item.quoteEn;
+        anotherBtnText.textContent = "Another Message ✨";
+      }
+
+      wisdomModal.style.opacity = "1";
+      wisdomModal.style.transform = "scale(1)";
+      wisdomModal.style.pointerEvents = "auto";
+      wisdomModal.classList.remove("opacity-0", "scale-95", "pointer-events-none");
+      wisdomModal.classList.add("opacity-100", "scale-100");
+    }
+
+    function hideWisdomCard() {
+      wisdomModal.style.opacity = "0";
+      wisdomModal.style.transform = "scale(0.95)";
+      wisdomModal.style.pointerEvents = "none";
+      wisdomModal.classList.add("opacity-0", "scale-95", "pointer-events-none");
+      wisdomModal.classList.remove("opacity-100", "scale-100");
+    }
+
+    // Special Heart Explosion Trigger
+    let specialExplosionBoost = 0;
+    function explodeHeartSpecial() {
+      specialExplosionBoost = 1.35;
+      manualPulseBoost = 1.0;
+      trigger3DBurst(0, 1.8, 0, 260, 1.45);
+      launchShockwaves();
+      playHeartChime();
+
+      if (activeThemeKey === "auto") {
+        autoCycleIndex = (autoCycleIndex + 1) % THEME_KEYS.length;
+        setTargetTheme("auto");
+      }
+
+      showNextWisdomCard();
+    }
+
+    closeWisdomBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      hideWisdomCard();
+    });
+
+    anotherWisdomBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      specialExplosionBoost = 1.2;
+      trigger3DBurst(0, 1.8, 0, 200, 1.3);
+      launchShockwaves();
+      playHeartChime();
+      showNextWisdomCard();
+    });
+
+    // Raycaster to Detect Direct Clicks/Taps on the 3D Heart
+    const raycaster = new THREE.Raycaster();
+    const pointerNDC = new THREE.Vector2();
+
+    // Interactive 3D Camera Orbit & Zoom Controls (Mouse & Touch)
+    let isDragging = false;
+    let pointerDownPos = { x: 0, y: 0 };
+    let prevPointerPos = { x: 0, y: 0 };
+    let targetRotY = 0;
+    let targetRotX = 0.08;
+    let currentRotY = 0;
+    let currentRotX = 0.08;
+    let targetCamZ = 32;
+    let pinchStartDist = 0;
+
+    const domEl = renderer.domElement;
+
+    function isPointerNearHeart(clientX, clientY) {
+      pointerNDC.x = (clientX / window.innerWidth) * 2 - 1;
+      pointerNDC.y = -(clientY / window.innerHeight) * 2 + 1;
+      raycaster.setFromCamera(pointerNDC, camera);
+      const hits = raycaster.intersectObjects(heartHitGroup.children, false);
+      if (hits.length > 0) return true;
+
+      // Fallback screen-space proximity check so tapping anywhere on/around the heart always registers reliably
+      const heartCenter3D = new THREE.Vector3(0, 1.6, 0);
+      worldGroup.localToWorld(heartCenter3D);
+      heartCenter3D.project(camera);
+      const screenX = (heartCenter3D.x * 0.5 + 0.5) * window.innerWidth;
+      const screenY = (-heartCenter3D.y * 0.5 + 0.5) * window.innerHeight;
+      const radiusPx = Math.max(95, Math.min(window.innerWidth, window.innerHeight) * 0.24);
+      return Math.hypot(clientX - screenX, clientY - screenY) <= radiusPx;
+    }
+
+    domEl.addEventListener("pointerdown", (e) => {
+      isDragging = true;
+      pointerDownPos = { x: e.clientX, y: e.clientY };
+      prevPointerPos = { x: e.clientX, y: e.clientY };
+    });
+
+    window.addEventListener("pointermove", (e) => {
+      const nearHeart = isPointerNearHeart(e.clientX, e.clientY);
+      domEl.style.cursor = nearHeart ? "pointer" : isDragging ? "grabbing" : "grab";
+
+      if (!isDragging) return;
+      const dx = e.clientX - prevPointerPos.x;
+      const dy = e.clientY - prevPointerPos.y;
+      prevPointerPos = { x: e.clientX, y: e.clientY };
+
+      targetRotY += dx * 0.0075;
+      targetRotX = Math.max(-0.9, Math.min(0.9, targetRotX + dy * 0.0065));
+    });
+
+    window.addEventListener("pointerup", (e) => {
+      if (!isDragging) return;
+      isDragging = false;
+      const moveDist = Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y);
+
+      if (moveDist < 16) {
+        if (isPointerNearHeart(e.clientX, e.clientY)) {
+          explodeHeartSpecial();
+        } else {
+          manualPulseBoost = Math.min(1, manualPulseBoost + 0.65);
+          trigger3DBurst(0, 1.8, 0, 110, 1.0);
+        }
+      }
+    });
+
+    // Also allow tapping the "دوس على القلب" badge directly to trigger the heart explosion & message
+    heartHintBadge.style.pointerEvents = "auto";
+    heartHintBadge.style.cursor = "pointer";
+    heartHintBadge.addEventListener("click", (e) => {
+      e.stopPropagation();
+      explodeHeartSpecial();
+    });
+
+    // Mouse wheel 3D zoom
+    domEl.addEventListener("wheel", (e) => {
+      e.preventDefault();
+      targetCamZ = Math.max(18, Math.min(54, targetCamZ + e.deltaY * 0.02));
+    }, { passive: false });
+
+    // Pinch-to-zoom on touch screens
+    domEl.addEventListener("touchstart", (e) => {
+      if (e.touches.length === 2) {
+        pinchStartDist = Math.hypot(
+          e.touches[0].clientX - e.touches[1].clientX,
+          e.touches[0].clientY - e.touches[1].clientY
+        );
+      }
+    }, { passive: true });
+
+    domEl.addEventListener("touchmove", (e) => {
+      if (e.touches.length === 2 && pinchStartDist > 0) {
+        const dist = Math.hypot(
+          e.touches[0].clientX - e.touches[1].clientX,
+          e.touches[0].clientY - e.touches[1].clientY
+        );
+        const delta = pinchStartDist - dist;
+        pinchStartDist = dist;
+        targetCamZ = Math.max(18, Math.min(54, targetCamZ + delta * 0.06));
+      }
+    }, { passive: true });
+
+    // Window Resize Handler
+    window.addEventListener("resize", () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      updateHeartPlacementAndScale();
+    });
+
+    // Timeline Envelope
+    const CYCLE_DURATION = 13.0;
+    let cycleTime = 0;
+    let manualPulseBoost = 0;
+    let autoColorTimer = 0;
+
+    function getTimelineEnvelope(t) {
+      const surgeStart = 2.8;
+      const surgePeak = 5.4;
+      const surgeEnd = 9.2;
+
+      let baseSurge = 0;
+      if (t >= surgeStart && t <= surgeEnd) {
+        if (t < surgePeak) {
+          const p = (t - surgeStart) / (surgePeak - surgeStart);
+          baseSurge = p * p * (3 - 2 * p);
+        } else {
+          const p = (t - surgePeak) / (surgeEnd - surgePeak);
+          baseSurge = 1 - (p * p * (3 - 2 * p));
+        }
+      }
+
+      let visibility = 1;
+      if (t < 0.7) visibility = t / 0.7;
+      else if (t > CYCLE_DURATION - 0.8) visibility = Math.max(0, (CYCLE_DURATION - t) / 0.8);
+      visibility = Math.max(0.85, visibility);
+
+      const surge = Math.min(1.25, baseSurge + manualPulseBoost);
+      return { surge, visibility };
+    }
+
+    // Main 60fps Three.js Animation Loop
+    let lastTime = performance.now();
+    let burstAccumulator = 0;
+
+    function animate(now) {
+      requestAnimationFrame(animate);
+
+      const dt = Math.min((now - lastTime) / 1000, 0.05);
+      lastTime = now;
+      const elapsed = now / 1000;
+
+      cycleTime += dt;
+      if (cycleTime >= CYCLE_DURATION) {
+        cycleTime -= CYCLE_DURATION;
+        if (activeThemeKey === "auto") {
+          autoCycleIndex = (autoCycleIndex + 1) % THEME_KEYS.length;
+          setTargetTheme("auto");
+        }
+      }
+
+      if (activeThemeKey === "auto") {
+        autoColorTimer += dt;
+        if (autoColorTimer >= 3.5) {
+          autoColorTimer = 0;
+          autoCycleIndex = (autoCycleIndex + 1) % THEME_KEYS.length;
+          setTargetTheme("auto");
+        }
+      }
+
+      manualPulseBoost = Math.max(0, manualPulseBoost - dt * 0.65);
+      specialExplosionBoost = Math.max(0, specialExplosionBoost - dt * 1.15);
+
+      // Smoothly interpolate theme colors
+      let colorShifted = false;
+      for (let i = 0; i < 6; i++) {
+        if (
+          Math.abs(currentColors[i].r - targetColors[i].r) > 0.002 ||
+          Math.abs(currentColors[i].g - targetColors[i].g) > 0.002 ||
+          Math.abs(currentColors[i].b - targetColors[i].b) > 0.002
+        ) {
+          currentColors[i].lerp(targetColors[i], 0.08);
+          colorShifted = true;
+        }
+      }
+
+      if (colorShifted) {
+        pedestalMat.color.copy(currentColors[2]);
+        pedestalCoreMat.color.copy(currentColors[0]);
+        for (let i = 0; i < RIBBON_COUNT; i++) {
+          ribbons[i].mat.color.copy(currentColors[ribbons[i].shadeIdx]);
+        }
+        for (let i = 0; i < shockwaves.length; i++) {
+          shockwaves[i].mat.color.copy(currentColors[1]);
+        }
+      }
+
+      const env = getTimelineEnvelope(cycleTime);
+
+      // Smooth position & scale alignment with fixed side name (zero overlap)
+      worldGroup.position.x += (targetWorldX - worldGroup.position.x) * 0.09;
+      worldGroup.position.y += (targetWorldY - worldGroup.position.y) * 0.09;
+      const nextScale = worldGroup.scale.x + (targetWorldScale - worldGroup.scale.x) * 0.09;
+      worldGroup.scale.setScalar(nextScale);
+
+      if (!isDragging) {
+        targetRotY += dt * 0.28;
+      }
+      currentRotY += (targetRotY - currentRotY) * 0.08;
+      currentRotX += (targetRotX - currentRotX) * 0.08;
+      worldGroup.rotation.y = currentRotY;
+      worldGroup.rotation.x = currentRotX;
+
+      camera.position.z += (targetCamZ - camera.position.z) * 0.08;
+
+      // Update 3D Heart Particles (including radial explosion burst when clicked)
+      const beatScale = 1 + Math.sin(elapsed * 2.5) * 0.018 + env.surge * 0.16 + specialExplosionBoost * 0.35;
+      const posAttr = heartGeometry.attributes.position;
+      const colAttr = heartGeometry.attributes.color;
+
+      for (let i = 0; i < HEART_COUNT; i++) {
+        const idx3 = i * 3;
+        const seed = heartSeeds[i];
+        const bx = heartBasePos[idx3];
+        const by = heartBasePos[idx3 + 1];
+        const bz = heartBasePos[idx3 + 2];
+
+        const wave = elapsed * (1.5 + env.surge * 2.8) + seed;
+        const turb = 0.08 + env.surge * 1.15 + specialExplosionBoost * 2.4;
+
+        const tx = bx * beatScale + Math.sin(wave + by * 0.4) * turb;
+        const ty = (by - 1.8) * beatScale + 1.8 + Math.cos(wave * 0.9 + bx * 0.4) * turb + env.surge * 0.35;
+        const tz = bz * beatScale + Math.sin(wave * 1.1 + bz * 0.4) * turb;
+
+        posAttr.array[idx3] += (tx - posAttr.array[idx3]) * 0.14;
+        posAttr.array[idx3 + 1] += (ty - posAttr.array[idx3 + 1]) * 0.14;
+        posAttr.array[idx3 + 2] += (tz - posAttr.array[idx3 + 2]) * 0.14;
+
+        if (colorShifted || env.surge > 0.4 || specialExplosionBoost > 0.1) {
+          const shade = (env.surge > 0.55 || specialExplosionBoost > 0.2) && i % 3 === 0 ? 0 : heartShadeIdx[i];
+          colAttr.array[idx3] = currentColors[shade].r;
+          colAttr.array[idx3 + 1] = currentColors[shade].g;
+          colAttr.array[idx3 + 2] = currentColors[shade].b;
+        }
+      }
+      posAttr.needsUpdate = true;
+      colAttr.needsUpdate = true;
+
+      heartMaterial.size = 0.48 + env.surge * 0.26 + specialExplosionBoost * 0.24;
+      heartMaterial.opacity = Math.min(1, 0.96 * env.visibility);
+
+      // Update Shockwave Rings
+      for (let i = 0; i < shockwaves.length; i++) {
+        const sw = shockwaves[i];
+        if (sw.progress < 1) {
+          sw.progress += dt * 1.25;
+          if (sw.progress > 0) {
+            const p = Math.min(1, sw.progress);
+            const scale = 1 + p * 16;
+            sw.mesh.scale.set(scale, scale, 1);
+            sw.mat.opacity = (1 - p) * 0.75;
+          }
+        } else {
+          sw.mat.opacity = 0;
+        }
+      }
+
+      // Update 3D Plasma Ribbons
+      for (let i = 0; i < RIBBON_COUNT; i++) {
+        const rb = ribbons[i];
+        rb.mat.opacity = Math.min(0.85, (env.surge + specialExplosionBoost * 0.7) * 0.65) * env.visibility;
+        if (rb.mat.opacity <= 0.02) continue;
+
+        const arr = rb.geom.attributes.position.array;
+        for (let s = RIBBON_SEGMENTS - 1; s > 0; s--) {
+          arr[s * 3] = arr[(s - 1) * 3];
+          arr[s * 3 + 1] = arr[(s - 1) * 3 + 1];
+          arr[s * 3 + 2] = arr[(s - 1) * 3 + 2];
+        }
+
+        const flowT = elapsed * 3.2 + rb.phase;
+        const swirl = (env.surge + specialExplosionBoost * 0.6) * 1.65;
+        arr[0] = rb.bx * beatScale + Math.sin(flowT * rb.freq + rb.by * 0.35) * swirl;
+        arr[1] = (rb.by - 1.8) * beatScale + 1.8 + Math.cos(flowT * 1.1 + rb.bx * 0.35) * swirl + env.surge * 0.45;
+        arr[2] = rb.bz * beatScale + Math.sin(flowT * 0.95 + rb.bz * 0.35) * swirl;
+
+        rb.geom.attributes.position.needsUpdate = true;
+      }
+
+      // Update 3D Ambient Dust
+      const ambArr = ambientGeom.attributes.position.array;
+      const ambColArr = ambientGeom.attributes.color.array;
+      for (let i = 0; i < AMBIENT_COUNT; i++) {
+        const idx3 = i * 3;
+        ambArr[idx3 + 1] += ambientVel[i] * (1 + env.surge * 1.8);
+        if (ambArr[idx3 + 1] > 17) {
+          ambArr[idx3 + 1] = -17;
+        }
+        if (colorShifted) {
+          const sh = ambientShades[i];
+          ambColArr[idx3] = currentColors[sh].r;
+          ambColArr[idx3 + 1] = currentColors[sh].g;
+          ambColArr[idx3 + 2] = currentColors[sh].b;
+        }
+      }
+      ambientGeom.attributes.position.needsUpdate = true;
+      if (colorShifted) ambientGeom.attributes.color.needsUpdate = true;
+
+      // Spawn & Update 3D Burst Sparks
+      if (env.surge > 0.45) {
+        burstAccumulator += dt * env.surge * 10;
+        while (burstAccumulator >= 1) {
+          burstAccumulator -= 1;
+          trigger3DBurst(
+            (Math.random() - 0.5) * 3.5,
+            1.8 + (Math.random() - 0.5) * 3.0,
+            (Math.random() - 0.5) * 3.5,
+            18,
+            1.0
+          );
+        }
+      }
+
+      const bPosArr = burstGeom.attributes.position.array;
+      for (let i = 0; i < BURST_POOL; i++) {
+        if (burstLife[i] < burstMaxLife[i]) {
+          burstLife[i] += dt;
+          const idx3 = i * 3;
+          bPosArr[idx3] += burstVel[idx3];
+          bPosArr[idx3 + 1] += burstVel[idx3 + 1];
+          bPosArr[idx3 + 2] += burstVel[idx3 + 2];
+
+          burstVel[idx3] *= 0.96;
+          burstVel[idx3 + 1] *= 0.96;
+          burstVel[idx3 + 2] *= 0.96;
+
+          if (burstLife[i] >= burstMaxLife[i]) {
+            bPosArr[idx3 + 1] = -999;
+          }
+        }
+      }
+      burstGeom.attributes.position.needsUpdate = true;
+
+      // Update Pedestal Glow Pulse
+      const pedScale = 0.85 + env.surge * 0.45 + specialExplosionBoost * 0.3;
+      pedestalMesh.scale.set(pedScale, pedScale, 1);
+      pedestalCoreMesh.scale.set(pedScale, pedScale, 1);
+      pedestalMat.opacity = (0.45 + env.surge * 0.48) * env.visibility;
+      pedestalCoreMat.opacity = (0.65 + env.surge * 0.35) * env.visibility;
+
+      renderer.render(scene, camera);
+    }
+
+    // Color theme switcher circles
+    const themeButtons = document.querySelectorAll(".theme-btn");
+    themeButtons.forEach((btn) => {
+      btn.addEventListener("click", () => {
+        themeButtons.forEach((b) => {
+          b.classList.remove("active", "ring-2", "ring-white", "scale-110");
+          b.classList.add("opacity-80");
+        });
+
+        btn.classList.add("active", "ring-2", "ring-white", "scale-110");
+        btn.classList.remove("opacity-80");
+
+        activeThemeKey = btn.dataset.theme;
+        if (activeThemeKey === "auto") {
+          autoColorTimer = 0;
+          autoCycleIndex = (autoCycleIndex + 1) % THEME_KEYS.length;
+        }
+        setTargetTheme(activeThemeKey);
+      });
+    });
+
+    // Language Switcher Button ("المهندسين" on Right <-> "El-Mohandeseen" on Left)
+    const langToggleBtn = document.getElementById("langToggleBtn");
+    langToggleBtn.addEventListener("click", () => {
+      currentLang = currentLang === "ar" ? "en" : "ar";
+      langToggleBtn.textContent = currentLang === "ar" ? "EN" : "عربي";
+
+      if (currentLang === "ar") {
+        mainStageOverlay.setAttribute("dir", "rtl");
+        brandTitleText.textContent = "المهندسين";
+        brandNewYearMessage.textContent = "رسالة إلى القلب: نودّع ٢٠٢٦ بكل امتنان، ونستقبل ٢٠٢٧ بأملٍ أكبر وإنجازات تلهم خطواتك.";
+        heartHintText.textContent = "دوس على القلب";
+      } else {
+        mainStageOverlay.setAttribute("dir", "ltr");
+        brandTitleText.textContent = "El-Mohandeseen";
+        brandNewYearMessage.textContent = "A message to the heart: bidding farewell to 2026 with gratitude, and welcoming 2027 with bigger hope and milestones.";
+        heartHintText.textContent = "Tap the Heart";
+      }
+
+      const resolved = activeThemeKey === "auto" ? THEME_KEYS[autoCycleIndex] : activeThemeKey;
+      applyThemeStylesToUI(resolved);
+      updateHeartPlacementAndScale();
+
+      // If wisdom card is currently open, update its language immediately
+      if (!wisdomModal.classList.contains("opacity-0") && lastWisdomIndex >= 0) {
+        const item = WISDOM_COLLECTION[lastWisdomIndex];
+        if (currentLang === "ar") {
+          wisdomCard.setAttribute("dir", "rtl");
+          wisdomBadgeLabel.textContent = "رسالة لقلبك";
+          quranVerseText.textContent = item.verseAr;
+          quranSurahText.textContent = item.surahAr;
+          motivationalText.textContent = item.quoteAr;
+          anotherBtnText.textContent = "رسالة أخرى ✨";
+        } else {
+          wisdomCard.setAttribute("dir", "ltr");
+          wisdomBadgeLabel.textContent = "A Message For Your Heart";
+          quranVerseText.textContent = item.verseEn;
+          quranSurahText.textContent = item.surahEn;
+          motivationalText.textContent = item.quoteEn;
+          anotherBtnText.textContent = "Another Message ✨";
+        }
+      }
+    });
+
+    // Hide/Show floating UI bar
+    const floatingBar = document.getElementById("floatingBar");
+    const hideUiBtn = document.getElementById("hideUiBtn");
+    let isUiHidden = false;
+
+    hideUiBtn.addEventListener("click", () => {
+      isUiHidden = !isUiHidden;
+      if (isUiHidden) {
+        floatingBar.classList.add("opacity-0", "pointer-events-none", "-translate-y-4");
+        hideUiBtn.classList.add("opacity-40");
+      } else {
+        floatingBar.classList.remove("opacity-0", "pointer-events-none", "-translate-y-4");
+        hideUiBtn.classList.remove("opacity-40");
+      }
+    });
+
+    // Initialize UI theme styles & start 3D WebGL Animation Loop
+    setTargetTheme("blue");
+    requestAnimationFrame(animate);
+  </script>
+</body>
+</html>
