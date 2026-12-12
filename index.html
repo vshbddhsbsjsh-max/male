@@ -4,6 +4,13 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>3D Volumetric Particle Heart</title>
+    <!-- إعدادات التطبيق PWA -->
+  <meta name="theme-color" content="#000000" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="apple-touch-icon" href="./icon-192.png" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
   <link href="https://fonts.googleapis.com/css2?family=Amiri:ital,wght@0,700;1,700&family=Cinzel:wght@700;800&family=Inter:wght@400;600;700&family=Reem+Kufi:wght@600;700&display=swap" rel="stylesheet" />
@@ -2063,5 +2070,57 @@
     setTargetTheme("blue");
     requestAnimationFrame(animate);
   </script>
+    <!-- زر تثبيت التطبيق (يظهر تلقائيًا عندما يكون التثبيت متاحًا) -->
+  <button
+    id="pwaInstallBtn"
+    type="button"
+    style="display: none;"
+    class="fixed bottom-5 left-5 z-30 px-4 py-2.5 rounded-full bg-slate-950/85 hover:bg-slate-900 border border-sky-400/40 text-sky-100 text-xs sm:text-sm font-semibold backdrop-blur-md shadow-[0_0_20px_rgba(56,189,248,0.3)] transition-all active:scale-95"
+  >
+    📲 تثبيت التطبيق
+  </button>
+
+  <script>
+    (function () {
+      const installBtn = document.getElementById("pwaInstallBtn");
+      let deferredPrompt = null;
+
+      // 1. تسجيل ملف Service Worker (sw.js)
+      if ("serviceWorker" in navigator) {
+        window.addEventListener("load", () => {
+          navigator.serviceWorker.register("./sw.js").catch(() => {});
+        });
+      }
+
+      // 2. التقاط حدث إمكانية التثبيت في المتصفحات الداعمة (مثل Chrome و Edge على أندرويد وكمبيوتر)
+      window.addEventListener("beforeinstallprompt", (e) => {
+        e.preventDefault();
+        deferredPrompt = e;
+        if (installBtn) {
+          installBtn.style.display = "inline-flex";
+        }
+      });
+
+      // 3. تشغيل نافذة التثبيت عند الضغط على الزر
+      if (installBtn) {
+        installBtn.addEventListener("click", async () => {
+          if (!deferredPrompt) return;
+          deferredPrompt.prompt();
+          await deferredPrompt.userChoice;
+          deferredPrompt = null;
+          installBtn.style.display = "none";
+        });
+      }
+
+      // 4. إخفاء الزر بعد نجاح التثبيت
+      window.addEventListener("appinstalled", () => {
+        deferredPrompt = null;
+        if (installBtn) {
+          installBtn.style.display = "none";
+        }
+      });
+    })();
+  </script>
+
 </body>
 </html>
